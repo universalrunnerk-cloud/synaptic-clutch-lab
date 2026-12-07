@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synaptic Clutch Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, precise — a performance lab, not a toy
+   IDEA: a lab instrument plus the printed readout a clinician hands you
+   PICTURE: the dark test screen itself; report = ruled clinical readout
+   COLOUR and TYPE: pale mineral ground, ink black, calm teal, stress red; IBM Plex Sans
+   LAYOUT: one centred column; test stage on top, readout below */
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f3,#0b1110);--ink:light-dark(#0c1412,#e7eeeb);--mut:light-dark(#53625d,#93a39e);--pan:light-dark(#ffffff,#121a18);--line:light-dark(#d4dcd8,#25312e);--calm:light-dark(#0f766e,#2dd4bf);--hot:light-dark(#c8102e,#ff4d5e);--gold:light-dark(#a16207,#facc15)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:920px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px;text-wrap:balance}
+h3{font-size:19px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}.muted{color:var(--mut)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px;padding:0;list-style:none;font-size:14px}
+.steps li{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.steps li.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.steps li.done{color:var(--calm);border-color:var(--calm)}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.trace{width:100%;height:120px;display:block;margin:6px 0 18px}
+form{display:grid;gap:14px;max-width:560px}
+label{font-weight:600;font-size:15px;display:grid;gap:6px}
+input[type=text],select{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}.chk input{width:20px;height:20px;margin-top:2px;flex:none}
+.note{font-size:14px;color:var(--mut);border-left:0;background:var(--bg);padding:10px 12px;border-radius:10px}
+.btn{font:inherit;font-weight:600;min-height:46px;padding:10px 22px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;justify-self:start}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible,.key:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--calm);outline-offset:2px}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;gap:10px}
+.panel ul{margin:0 0 8px;padding-left:20px}.panel li{margin:3px 0}
+.hud{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.hud span:first-child{color:var(--ink);font-weight:600}
+.arena{position:relative;height:clamp(300px,52vh,460px);background:#0a1413;border-radius:14px;overflow:hidden;border:2px solid #0a1413;touch-action:manipulation}
+.arena.hot{border-color:#ff4d5e}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.arena.err{animation:err .45s}
+@keyframes err{0%{box-shadow:inset 0 0 0 999px rgba(255,77,94,.35)}100%{box-shadow:inset 0 0 0 999px rgba(255,77,94,0)}}
+.msg{position:absolute;left:0;right:0;top:14px;text-align:center;color:#e6efe9;font-weight:600;font-size:17px;pointer-events:none;text-shadow:0 1px 4px #000}
+.word{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(44px,11vw,88px);font-weight:700;color:#e6efe9;letter-spacing:.02em}
+.bar{position:absolute;left:16px;right:16px;bottom:16px;height:6px;background:#1e2d2a;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:#2dd4bf}
+.arena.hot .bar i{background:#ff4d5e}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.key{font:inherit;font-weight:600;min-height:56px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:grid;place-items:center;gap:0;padding:6px;text-transform:capitalize}
+.key::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--k)}
+.key small{font-size:13px;color:var(--mut);font-weight:400}
+.sud{display:flex;gap:14px;align-items:center}.sud input{flex:1;height:44px;accent-color:var(--calm)}.sud output{font-size:32px;font-weight:700;width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.box{position:relative;width:200px;height:200px;margin:14px auto;border:2px dashed var(--line);border-radius:50%;display:grid;place-items:center}
+.orb{width:70px;height:70px;border-radius:50%;background:var(--calm);opacity:.85;transition:transform 4s ease-in-out}
+fieldset.emph{border:0;padding:0;margin:0;display:grid;gap:10px}fieldset.emph legend{font-weight:600;font-size:15px;margin-bottom:8px;padding:0}
+.opt{display:flex;gap:12px;align-items:flex-start;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:var(--bg)}
+.opt:has(input:checked){border-color:var(--calm);box-shadow:0 0 0 1px var(--calm)}
+.opt input{width:20px;height:20px;flex:none;margin-top:3px;accent-color:var(--calm)}
+.opt span{font-size:15px;line-height:1.55}.opt b{display:block;font-size:16px;margin-bottom:4px}.opt i{font-style:normal;font-weight:600;color:var(--calm)}
+.avs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.av{position:relative;display:grid;justify-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:13px;font-weight:600;background:var(--bg)}
+.av input{position:absolute;opacity:0;pointer-events:none}
+.av:has(input:checked){border-color:var(--calm);box-shadow:0 0 0 2px var(--calm)}
+.av:has(input:focus-visible){outline:3px solid var(--calm);outline-offset:2px}
+.avs{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}.av svg{width:56px;height:56px;transition:transform .2s}.av:has(input:checked) svg{transform:scale(1.12)}
+.hud svg{vertical-align:middle;margin-right:6px}
+.buddy{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.bav svg{display:block}.bav.pop svg{animation:pop .35s}@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+.say{background:var(--pan);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 13px;font-weight:600;font-size:15px;color:var(--ink)}
+.panel .buddy{margin-bottom:0}
+.back{display:grid;gap:8px;margin:0 0 18px}.back h3{margin:0}
+.prof{display:flex;gap:12px;align-items:center;text-align:left;font:inherit;min-height:56px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer}
+.prof:hover,.prof:focus-visible{border-color:var(--calm)}.prof small{display:block;color:var(--mut)}
+.choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.choice button{font:inherit;text-align:left;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;min-height:44px}
+.choice button b{display:block;font-size:17px;margin-bottom:4px}.choice button:hover,.choice button:focus-visible{border-color:var(--calm);outline:none;box-shadow:0 0 0 2px var(--calm)}
+.choice button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:600px){.choice{grid-template-columns:1fr}}
+.buddyrow{display:flex;gap:14px;align-items:center}
+.bubble{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0;font-size:16px}
+.taunt{position:absolute;left:0;right:0;bottom:36px;text-align:center;color:#ffd1d6;font-weight:600;font-size:17px;opacity:0;pointer-events:none}
+.taunt.show{animation:tn 1.9s}@keyframes tn{0%{opacity:0;transform:translateY(6px)}15%,80%{opacity:1;transform:none}100%{opacity:0}}
+.arena.sw{box-shadow:inset 0 0 0 6px #facc15}
+table.plan td{text-align:left;vertical-align:top}table.plan td:last-child{text-align:right;white-space:nowrap}
+.box b{font-size:18px}
+.dot{position:absolute;left:-10px;bottom:-10px;width:18px;height:18px;border-radius:50%;background:var(--calm);transition:transform 4s linear}
+.dot[data-p="0"]{transform:translate(0,-200px)}.dot[data-p="1"]{transform:translate(200px,-200px)}.dot[data-p="2"]{transform:translate(200px,0)}.dot[data-p="3"]{transform:translate(0,0)}
+.reframe{font-weight:600;color:var(--calm);text-align:center;margin:0 auto;min-height:1.5em}
+.center{text-align:center}.center p{margin-inline:auto}.center .btn{justify-self:center}
+textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--calm);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lik{display:grid;gap:2px;font-weight:400}.lik .ends{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{font:inherit;font-size:14px;min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}.chip:hover,.chip:focus-visible{border-color:var(--calm)}
+.heart{display:grid;place-items:center}.heart svg{animation:beat var(--b,.8s) ease-in-out infinite}@keyframes beat{0%,100%{transform:scale(1)}25%{transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.heart svg{animation:none}}
+.tapz{height:130px;display:grid;place-items:center}.pulse{width:72px;height:72px;border-radius:50%;background:var(--hot);opacity:.9}.pulse.cool{background:var(--calm)}.pulse.go{animation:pu .45s ease-out}@keyframes pu{0%{transform:scale(1.4)}100%{transform:scale(1)}}
+.tapb{justify-self:center;min-width:220px;min-height:64px;font-size:19px}
+.box{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}.box.held{border-style:solid;border-color:var(--calm)}
+.choice button:disabled{cursor:default}
+@media(prefers-reduced-motion:reduce){.pulse.go{animation:none}}
+/* report */
+.rep{display:grid;gap:18px}
+.rhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:16px}
+.big{font-size:clamp(56px,12vw,96px);font-weight:700;line-height:.9;font-variant-numeric:tabular-nums;text-align:right}
+.big small{display:block;font-size:15px;font-weight:600;color:var(--mut);margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile b{display:block;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.tile span{font-size:14px;color:var(--mut)}
+.good{color:var(--calm)}.bad{color:var(--hot)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.track{height:16px;background:var(--bg);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.track i{display:block;height:100%;background:var(--calm)}
+.track i.h{background:var(--hot)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{font-size:13px;color:var(--mut);font-weight:600}
+.recs{margin:0;padding-left:22px}.recs li{margin:8px 0}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+.k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.k3 .tile{display:grid;gap:6px;align-content:start;padding:16px}.k3 .tile p{margin:0;font-size:15px}
+.k3 .tile b{font-size:30px}
+.q{font-size:14px;font-weight:600;color:var(--mut)}
+.ok{color:var(--gold)}
+.mini{display:grid;grid-template-columns:5em minmax(0,1fr);gap:6px 8px;align-items:center;font-size:13px;color:var(--mut);margin-top:4px}
+.scale{position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:34px;border-radius:8px;overflow:visible;font-size:13px;font-weight:600}
+.scale span{display:grid;place-items:center;color:#fff}
+.scale span:nth-child(1){background:#b42335;border-radius:8px 0 0 8px}.scale span:nth-child(2){background:#c27a0e}.scale span:nth-child(3){background:#3c8f6b}.scale span:nth-child(4){background:#0f766e;border-radius:0 8px 8px 0}
+.scale b{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--bg)}
+@media(max-width:700px){.k3{grid-template-columns:1fr}.scale{font-size:11px}}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.rhead{grid-template-columns:1fr}.big{text-align:left}.row{grid-template-columns:6.5em minmax(0,1fr) 4.6em}table{font-size:13px}.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.dot{transition:none}.arena.err{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <ol class="steps" id="steps"><li class="on">1 Intake</li><li>2 Tracking under load</li><li>3 Stress inoculation</li><li>4 Report</li></ol>
+
+  <section id="intro" class="card">
+    <h1>Synaptic Clutch Lab</h1>
+    <p class="muted">A 6-minute session that measures how your focus holds up under pressure, gives you one of three resets, and checks whether it worked. Every session is also one data point in a small randomized experiment: does learning that stress is fuel beat calming down, and does either one beat practice alone?</p>
+    <svg class="trace" viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="Performance trace: steady when calm, unstable under pressure, recovered after the reset">
+      <line x1="200" y1="8" x2="200" y2="112" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="3 4"/>
+      <line x1="400" y1="8" x2="400" y2="112" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="3 4"/>
+      <path d="M0 60 C40 56 80 64 120 58 S180 62 200 60" fill="none" stroke="var(--calm)" stroke-width="3"/>
+      <path d="M200 60 L215 30 L228 92 L242 22 L256 98 L270 36 L284 88 L298 28 L312 95 L326 40 L340 84 L354 34 L368 90 L384 46 L400 70" fill="none" stroke="var(--hot)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M400 70 C430 50 470 66 510 58 S570 60 600 60" fill="none" stroke="var(--calm)" stroke-width="3"/>
+      <text x="8" y="112" font-size="13" fill="var(--mut)">Calm baseline</text>
+      <text x="208" y="112" font-size="13" fill="var(--mut)">Pressure</text>
+      <text x="408" y="112" font-size="13" fill="var(--mut)">After the reset</text>
+    </svg>
+    <div class="back" id="back"></div><div id="study"></div>
+    <form id="start">
+      <label>Your name or initials<input type="text" id="nm" maxlength="30" placeholder="e.g. Maya" autocomplete="off"></label>
+            <label>Where do you need to perform under pressure?
+        <select id="fd"><option value="athlete">Sport</option><option value="medicine">Medicine or surgery</option><option value="tactical">Military or first response</option><option value="student">School and exams</option><option value="stage">Music or stage</option><option value="other">Something else</option></select></label>
+      <label>How much experience do you have performing under pressure?
+        <select id="lv"><option value="new">Not much yet</option><option value="some" selected>Some (games, tests, performances)</option><option value="lots">A lot (competitive or professional level)</option></select></label>
+      <label>When pressure hits, what happens to you most?
+        <select id="sy"><option value="blank">My mind goes blank or I freeze</option><option value="rush">I rush and make careless mistakes</option><option value="overthink">I overthink and second-guess myself</option><option value="body">My body tenses up and my heart races</option></select></label>
+      <label>What do you most want to improve?
+        <select id="gl"><option value="calm">Staying calm</option><option value="fast">Making faster decisions</option><option value="focus">Holding focus for longer</option><option value="recover">Bouncing back after a mistake</option></select></label>
+      <label>When is your next big high-pressure moment?
+        <select id="tl"><option value="week">Within a week</option><option value="month">Within a month</option><option value="overall">No date: I want to improve overall</option></select></label>
+      <label>What throws you off most under pressure?
+        <select id="tg"><option value="noise">Noise and chaos around me</option><option value="time">The clock running out</option><option value="judge">People watching or judging me</option><option value="thoughts">My own negative thoughts</option></select></label>
+      <label>After you make a mistake, what usually happens?
+        <select id="mk"><option value="quick">I shake it off quickly</option><option value="linger">It bugs me for a while</option><option value="snow">One mistake turns into more</option></select></label>
+      <label>How much time can you train per session?
+        <select id="mn"><option value="5">About 5 minutes</option><option value="10" selected>About 10 minutes</option><option value="15">15 minutes or more</option></select></label>
+      <label>How did you sleep last night?
+        <select id="sl"><option value="good">Well</option><option value="ok" selected>Okay</option><option value="poor">Badly</option></select></label>
+      <p class="muted" id="slnote" style="margin:-6px 0 0;font-size:14px;color:var(--calm)" aria-live="polite"></p>
+      <p class="note">Your answers change the game: the pressure rounds use whatever throws you off most, your reset matches how you react, and your plan fits the time you have.</p>
+      <fieldset class="emph"><legend>Choose your training emphasis</legend>
+        <label class="opt"><input type="radio" name="em" value="integrative" checked><span><b>Integrative: mix your senses</b><i>Focuses on</i> combining sight, sound and movement at once, and switching rules fast.<br><i>Improves</i> multitasking and reading busy, changing situations, like a point guard or a surgeon leading a team.<br><i>In the app:</i> some colour words come with a beep that flips the rule, so you have to listen and look at the same time.</span></label>
+        <label class="opt"><input type="radio" name="em" value="focused"><span><b>Focused: sharpen one skill</b><i>Focuses on</i> precise visual tracking and one rule at a time.<br><i>Improves</i> pinpoint accuracy and spatial awareness, like a goalkeeper or a marksman.<br><i>In the app:</i> more balls to track and more tricky colour mismatches.</span></label>
+        <p class="note">These two styles come from my article: research suggests male and female brains may, on average, adapt differently (more connection between hemispheres vs. more change within specific regions). People vary a lot, so pick the one that matches what you want to train.</p>
+      </fieldset>
+            <label class="chk"><input type="checkbox" id="qk"> Short demo version: fewer rounds, about 3 minutes (good for showing someone how it works)</label>
+      <label class="chk"><input type="checkbox" id="snd" checked> Use sound during pressure rounds, matched to your field: sirens and heart monitors for medicine, crowd and whistles for sport, radio and rotors for tactical, audience for stage, ticking clocks for exams (headphones recommended)</label>
+      <label class="chk"><input type="checkbox" id="fl" checked> Allow red screen flashes on errors (turn off if you are sensitive to flashing)</label>
+      <button class="btn" type="submit">Begin session</button>
+    </form>
+  </section>
+
+  <section id="lab" hidden><div id="stage"></div></section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const st=$('#stage');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={p:{},mot:{calm:[],pres:[]},sit:{A:[],B:[],C:[]},suds:{}};
+const SIT={A:{title:'Phase 1 · Baseline',n:12,limit:2500,stress:false},B:{title:'Phase 2 · Pressure exposure',n:16,limit:1100,stress:true},C:{title:'Phase 3 · Application (after reset)',n:16,limit:1100,stress:true}};
+
+/* ---------- audio ---------- */
+let ac=null,noise=null;
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function tone(f,d,type='sine',v=.08){const a=ac;if(!a||!S.p.sound)return;try{const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+let amb=null,nbuf=null,tk=0;
+function nb(a){if(!nbuf){nbuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return nbuf}
+/* background layer for pressure rounds, matched to the person's field */
+function crowd(on){const a=ac;if(!a||!S.p.sound)return;try{
+  if(on&&!amb){
+    const m=a.createGain();m.gain.value=S.p.trig==='noise'?1.8:1;m.connect(a.destination);const nodes=[];
+    const ns=(type,f,q,v)=>{const s=a.createBufferSource();s.buffer=nb(a);s.loop=true;const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain();g.gain.value=v;s.connect(fl).connect(g).connect(m);s.start();nodes.push(s);return g};
+    const lfo=(p,r,d)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=r;g.gain.value=d;o.connect(g).connect(p);o.start();nodes.push(o)};
+    const f=S.p.field;
+    if(f==='athlete'){lfo(ns('bandpass',700,.4,.07).gain,.23,.035);lfo(ns('bandpass',1700,2,.02).gain,6,.014)}            /* stadium crowd + chatter */
+    else if(f==='medicine'){ns('lowpass',180,.7,.05);const o=a.createOscillator();o.frequency.value=760;lfo(o.frequency,.45,170);const g=a.createGain();g.gain.value=.022;o.connect(g).connect(m);o.start();nodes.push(o)} /* room hum + siren */
+    else if(f==='tactical'){lfo(ns('lowpass',140,.8,.09).gain,11,.07);ns('highpass',3500,.7,.006)}                          /* helicopter rotor + radio hiss */
+    else if(f==='stage'){lfo(ns('bandpass',420,.8,.05).gain,.3,.02);lfo(ns('bandpass',1500,2,.012).gain,5,.01)}            /* audience murmur */
+    else if(f==='student'){lfo(ns('bandpass',500,1.2,.018).gain,4,.012)}                                                    /* quiet exam-room whispers */
+    else{lfo(ns('bandpass',800,.5,.05).gain,.25,.02)}
+    amb={m,nodes}}
+  if(!on&&amb){amb.nodes.forEach(n=>{try{n.stop()}catch(e){}});amb.m.disconnect();amb=null}}catch(e){}}
+function burst(type,f,dur,v,q=1){const a=ac;if(!a||!S.p.sound)return;try{const s=a.createBufferSource();s.buffer=nb(a);const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain(),t=a.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+dur*.3);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl).connect(g).connect(a.destination);s.start();s.stop(t+dur)}catch(e){}}
+function whistle(){const a=ac;if(!a||!S.p.sound)return;try{const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();o.frequency.value=2800;l.frequency.value=28;lg.gain.value=220;l.connect(lg).connect(o.frequency);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(g).connect(a.destination);o.start();l.start();o.stop(t+.5);l.stop(t+.5)}catch(e){}}
+/* repeating sound on every clock tick, matched to the field */
+function ambTick(){const f=S.p.field,r=Math.random();tk++;
+  if(f==='medicine'){tone(980,.07,'sine',.05);if(r<.05)[0,180,360].forEach(d=>setTimeout(()=>tone(880,.12,'square',.04),d))}   /* heart monitor + alarm */
+  else if(f==='athlete'){if(r<.06)whistle();else if(r<.14)burst('bandpass',900,1.4,.12,.5)}                               /* whistle + cheer swells */
+  else if(f==='tactical'){if(r<.15)burst('highpass',2500,.35,.05,.7);if(tk%2)tone(1300,.03,'square',.02)}                 /* radio static + clock */
+  else if(f==='stage'){if(r<.05)burst('lowpass',600,.25,.12);else if(r<.08)burst('highpass',1800,1.2,.06,.6)}              /* coughs + scattered applause */
+  else tone(tk%2?1800:1400,.035,'triangle',.05)}                                                                           /* tick-tock clock */
+
+/* ---------- ui helpers ---------- */
+function setStep(i){document.querySelectorAll('#steps li').forEach((l,j)=>{l.className=j<i?'done':j===i?'on':''})}
+function panel(html,btn='Continue',center=false,say='I\u2019m right here with you!',m='happy'){return new Promise(r=>{st.innerHTML=`<div class="panel ${center?'center':''}">${buddy(m,say)}${html}<button class="btn" id="go">${btn}</button></div>`;const g=$('#go');g.onclick=()=>{audio();r()};g.focus();window.scrollTo({top:0})})}
+function suds(when){return new Promise(r=>{st.innerHTML=`<div class="panel">${buddy('calm','How are you feeling? Be honest, I won\u2019t judge.')}<h3>How stressed do you feel right now?</h3><p class="muted">${when}. 0 = completely calm, 10 = the most stress you can imagine. This is a SUDS rating (Subjective Units of Distress), the self-report scale used in stress inoculation training.</p><div class="sud"><input type="range" id="sv" min="0" max="10" value="3" aria-label="Stress rating"><output id="so">3</output></div><button class="btn" id="go">Record rating</button></div>`;const sv=$('#sv');sv.oninput=()=>{$('#so').textContent=sv.value};$('#go').onclick=()=>r(+sv.value)})}
+
+function choose(html,opts,say,m='happy'){return new Promise(r=>{st.innerHTML=`<div class="panel">${buddy(m,say)}${html}<div class="choice">${opts.map((o,i)=>`<button data-i="${i}" class="${i?'':'pri'}"><b>${o[0]}</b>${o[1]}</button>`).join('')}</div></div>`;st.querySelectorAll('.choice button').forEach(b=>{b.onclick=()=>{audio();r(+b.dataset.i)}});window.scrollTo({top:0})})}
+/* ---------- avatars (original characters) ---------- */
+const INK='#2b2024',LN=`stroke="${INK}" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+const eyesRound=(r=4.6)=>`<circle cx="25" cy="35" r="${r}" fill="${INK}"/><circle cx="39" cy="35" r="${r}" fill="${INK}"/><circle cx="26.6" cy="33.2" r="1.7" fill="#fff"/><circle cx="40.6" cy="33.2" r="1.7" fill="#fff"/><circle cx="23.6" cy="37" r=".8" fill="#fff"/><circle cx="37.6" cy="37" r=".8" fill="#fff"/>`;
+function face(m,my=43){
+  let e,br='',mo,x='';
+  if(m==='calm'){e=`<path d="M20.5 35q4.5 3.5 9 0M34.5 35q4.5 3.5 9 0" ${LN}/>`;mo=`<path d="M30 ${my}q2 1.8 4 0" ${LN}/>`;x=`<path d="M50 20q3-3 6 0M51 25q2-2 4 0" stroke="#8fd3c8" stroke-width="1.8" fill="none" stroke-linecap="round"/>`}
+  else if(m==='focus'){e=eyesRound(4);br=`<path d="M19.5 28.5l8.5 2.5M44.5 28.5l-8.5 2.5" ${LN}/>`;mo=`<path d="M29.5 ${my}h5" ${LN}/>`}
+  else if(m==='worry'){e=eyesRound(4.2);br=`<path d="M20.5 30l7.5-3M43.5 30l-7.5-3" ${LN}/>`;mo=`<path d="M27.5 ${my+1}q1.5-2.2 3 0t3 0t3 0" ${LN}/>`;x=`<path d="M50 22q3.6 4.6 0 7q-3.6-2.4 0-7z" fill="#7cc8ff"/>`}
+  else if(m==='oops'){e=`<path d="M21 31.5l6 3.5-6 3.5M43 31.5l-6 3.5 6 3.5" ${LN}/>`;mo=`<ellipse cx="32" cy="${my+1}" rx="2.2" ry="2.6" fill="${INK}"/>`}
+  else if(m==='yay'){e=`<path d="M20.5 36.5q4.5-6 9 0M34.5 36.5q4.5-6 9 0" ${LN}/>`;mo=`<path d="M27.5 ${my-1.5}q4.5 7 9 0z" fill="${INK}"/><path d="M29.8 ${my+1.6}q2.2 1.8 4.4 0" fill="#ff8fa3"/>`;x=`<path d="M10 16l1.4 3.4 3.4 1.4-3.4 1.4L10 25.6l-1.4-3.4L5.2 20.8l3.4-1.4z" fill="#facc15"/><path d="M54 12l1.1 2.6 2.6 1.1-2.6 1.1L54 19.4l-1.1-2.6-2.6-1.1 2.6-1.1z" fill="#facc15"/>`}
+  else{e=eyesRound();mo=`<path d="M28.5 ${my}q3.5 3.5 7 0" ${LN}/>`}
+  return e+br+mo+`<ellipse cx="18" cy="42" rx="3.6" ry="2.3" fill="#ff8fa3" opacity=".6"/><ellipse cx="46" cy="42" rx="3.6" ry="2.3" fill="#ff8fa3" opacity=".6"/>`+x;
+}
+const AV=[
+ {id:'axo',name:'Axo',line:'Axolotls regrow, and so can your focus.',body:F=>`<g fill="#ff8fb1"><ellipse cx="10" cy="27" rx="7.5" ry="3.4" transform="rotate(-28 10 27)"/><ellipse cx="8" cy="36" rx="7.5" ry="3.4"/><ellipse cx="10" cy="45" rx="7.5" ry="3.4" transform="rotate(28 10 45)"/><ellipse cx="54" cy="27" rx="7.5" ry="3.4" transform="rotate(28 54 27)"/><ellipse cx="56" cy="36" rx="7.5" ry="3.4"/><ellipse cx="54" cy="45" rx="7.5" ry="3.4" transform="rotate(-28 54 45)"/></g><ellipse cx="32" cy="39" rx="22" ry="19" fill="#ffc8d9"/><ellipse cx="32" cy="51" rx="12" ry="5" fill="#ffd9e5"/>${F}`},
+ {id:'pig',name:'Truffle',my:50,line:'Oink! Small steps, big gains.',body:F=>`<path d="M12 26L10 10l15 8zM52 26l2-16-15 8z" fill="#f9a8c4"/><path d="M14 22l-1-8 8 4zM50 22l1-8-8 4z" fill="#f472a6"/><circle cx="32" cy="38" r="22" fill="#fbc4d8"/><ellipse cx="32" cy="44" rx="7.5" ry="5.2" fill="#f9a8c4"/><ellipse cx="29.5" cy="44" rx="1.4" ry="2" fill="#c0507a"/><ellipse cx="34.5" cy="44" rx="1.4" ry="2" fill="#c0507a"/>${F}`},
+ {id:'kit',name:'Kit',my:47,line:'Quick paws, calm heart.',body:F=>`<path d="M9 30L11 6l17 14zM55 30L53 6 36 20z" fill="#ea580c"/><path d="M11 10l3-3 3 3zM53 10l-3-3-3 3z" fill="#3b1d0e"/><path d="M14 25l1-12 8 7zM50 25l-1-12-8 7z" fill="#9a3412"/><path d="M7 30q2-13 25-13t25 13q-4 14-25 28Q11 44 7 30z" fill="#f97316"/><path d="M24 44q8-4 16 0q-3 9-8 14q-5-5-8-14z" fill="#fb923c"/>${F}<ellipse cx="32" cy="44" rx="2.4" ry="1.7" fill="${INK}"/>`},
+ {id:'inky',name:'Inky',line:'Eight arms, one focus.',body:F=>`<g fill="#b9a6fb"><circle cx="15" cy="52" r="5"/><circle cx="25" cy="55" r="5"/><circle cx="39" cy="55" r="5"/><circle cx="49" cy="52" r="5"/></g><ellipse cx="32" cy="36" rx="22" ry="20" fill="#c9b8ff"/><ellipse cx="25" cy="22" rx="5" ry="3" fill="#e4dbff"/>${F}`},
+ {id:'cat',name:'Mittens',my:46,line:'Land on your feet, every time.',body:F=>`<path d="M10 30L12 8l16 12zM54 30L52 8 36 20z" fill="#9ca3af"/><path d="M14 25l1-11 8 6zM50 25l-1-11-8 6z" fill="#f9a8c4"/><ellipse cx="32" cy="39" rx="23" ry="19" fill="#b8bec8"/><path d="M27 20q5 3 10 0M28 24q4 2 8 0" stroke="#8b929e" stroke-width="2" fill="none" stroke-linecap="round"/>${F}<path d="M30.5 41.5h3l-1.5 2z" fill="#f472a6"/><g stroke="#6b7280" stroke-width="1.2" stroke-linecap="round"><path d="M8 40l8 1M8 45l8-1M56 40l-8 1M56 45l-8-1"/></g>`},
+ {id:'mochi',name:'Mochi',line:'Soft breath, sharp mind.',body:F=>`<ellipse cx="23" cy="15" rx="5.5" ry="13" fill="#fafaf9" stroke="#e7e5e4" stroke-width="1.5" transform="rotate(-8 23 15)"/><ellipse cx="41" cy="15" rx="5.5" ry="13" fill="#fafaf9" stroke="#e7e5e4" stroke-width="1.5" transform="rotate(8 41 15)"/><ellipse cx="23" cy="16" rx="2.4" ry="9" fill="#fbcfe8" transform="rotate(-8 23 16)"/><ellipse cx="41" cy="16" rx="2.4" ry="9" fill="#fbcfe8" transform="rotate(8 41 16)"/><ellipse cx="32" cy="40" rx="22" ry="19" fill="#fafaf9" stroke="#e7e5e4" stroke-width="1.5"/>${F}`},
+ {id:'uni',name:'Sparkle',line:'Believe in your magic.',body:F=>`<path d="M27 21L32 2l5 19z" fill="#fcd34d"/><path d="M28.5 15l7-2.5M29.5 10l5-2" stroke="#f59e0b" stroke-width="1.6"/><path d="M14 24l1-11 9 7zM50 24l-1-11-9 7z" fill="#f5edff"/><ellipse cx="32" cy="40" rx="22" ry="19" fill="#fbf7ff"/><g><circle cx="13" cy="28" r="6" fill="#f9a8d4"/><circle cx="10" cy="37" r="5.5" fill="#c4b5fd"/><circle cx="12" cy="46" r="5" fill="#93c5fd"/><circle cx="20" cy="22" r="5.5" fill="#c4b5fd"/></g>${F}`}];
+const AVOLD={hoot:'pig',sprout:'cat',pip:'uni',neuro:'axo'};
+const avOf=id=>AV.find(a=>a.id===(AVOLD[id]||id))||AV[0];
+const av=(id,sz,m='happy')=>{const a=avOf(id);return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" aria-hidden="true">${a.body(face(m,a.my))}</svg>`};
+function buddy(){return ''}
+function setMood(){}
+function drawAvs(sel){$('#avs').innerHTML=AV.map(a=>`<label class="av"><input type="radio" name="av" value="${a.id}" ${a.id===sel?'checked':''}>${av(a.id,56,a.id===sel?'yay':'happy')}<span>${a.name}</span></label>`).join('')}
+
+const TAUNT={noise:['Crowd roars!','Whistle!','Horn blast!','Chaos everywhere'],time:['Hurry up!','Time is running out','Faster!','Clock is ticking'],judge:['Coach is watching','A scout is taking notes','Everyone saw that','All eyes on you'],thoughts:['Don’t mess this up','What if you choke?','You’re falling behind','Everyone else is better']};
+function taunts(el){const list=TAUNT[S.p.trig]||TAUNT.judge;return setInterval(()=>{el.textContent=list[Math.random()*list.length|0];el.classList.remove('show');void el.offsetWidth;el.classList.add('show');if(S.p.trig==='noise')tone(180+Math.random()*120,.35,'sawtooth',.05)},2300)}
+
+/* ---------- game 1: multiple object tracking ---------- */
+async function motTrial(pres,label){
+  st.innerHTML=`${buddy(pres?'worry':'happy',pres?'Eek, it\u2019s loud in here\u2026 stay on the targets!':'Watch the teal ones. You\u2019ve got this!',44)}<div class="hud"><span>${label}</span><span id="hr">${pres?'':'Track the teal targets'}</span></div><div class="arena ${pres?'hot':''}" id="ar"><canvas id="cv"></canvas><div class="msg" id="msg"></div><div class="taunt" id="tn"></div></div>`;
+  const ar=$('#ar'),cv=$('#cv'),x=cv.getContext('2d'),dpr=window.devicePixelRatio||1,msg=$('#msg'),hr=$('#hr');
+  const W=ar.clientWidth,H=ar.clientHeight;cv.width=W*dpr;cv.height=H*dpr;x.scale(dpr,dpr);
+  const T=S.cfg.T,N=T+(S.p.emph==='focused'?5:4),R=Math.max(pres?12:15,Math.min(W,H)*(pres?.045:.055)),sp=(pres?S.cfg.ps:1.2)*Math.max(.8,Math.min(W,H)/400);
+  const b=[];
+  for(let i=0;i<N;i++){let p,k=0;do{p={x:R+Math.random()*(W-2*R),y:R+Math.random()*(H-2*R)};k++}while(k<200&&b.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<R*2.6));const a=Math.random()*Math.PI*2;b.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:i<T,sel:false})}
+  let mode='cue',flash=0,run=true,raf=0;
+  const draw=()=>{x.clearRect(0,0,W,H);for(const o of b){x.beginPath();x.arc(o.x,o.y,R,0,Math.PI*2);let c='#dfe9e4';if((mode==='cue'||mode==='show')&&o.t)c='#2dd4bf';if(mode==='pick'&&o.sel)c='#facc15';x.fillStyle=c;x.fill();if(mode==='show'&&o.sel){x.lineWidth=4;x.strokeStyle=o.t?'#facc15':'#ff4d5e';x.stroke()}}if(flash>0){x.fillStyle=`rgba(255,77,94,${flash*.3})`;x.fillRect(0,0,W,H);flash=Math.max(0,flash-.06)}};
+  const step=()=>{for(const o of b){o.x+=o.vx;o.y+=o.vy;if(o.x<R||o.x>W-R){o.vx*=-1;o.x=Math.max(R,Math.min(W-R,o.x))}if(o.y<R||o.y>H-R){o.vy*=-1;o.y=Math.max(R,Math.min(H-R,o.y))}}
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=b[i],c=b[j],dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy);if(d<2*R&&d>0){const nx=dx/d,ny=dy/d,p=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(p>0){a.vx-=p*nx;a.vy-=p*ny;c.vx+=p*nx;c.vy+=p*ny}const ov=(2*R-d)/2;a.x-=nx*ov;a.y-=ny*ov;c.x+=nx*ov;c.y+=ny*ov}}
+    if(mode==='move'&&Math.random()<(pres?.03:.008)){const o=b[Math.random()*N|0],a=Math.atan2(o.vy,o.vx)+(Math.random()-.5)*1.2;o.vx=Math.cos(a)*sp;o.vy=Math.sin(a)*sp}};
+  const loop=()=>{if(mode==='move')step();draw();if(run)raf=requestAnimationFrame(loop)};loop();
+  msg.textContent=`Memorise the ${T} teal targets`;
+  await sleep(pres?1500:3200);
+  msg.textContent='';mode='move';setMood('focus',pres?'Ignore the noise. Just the targets.':'Keep your eyes on them\u2026');
+  let obs=1150+(Math.random()*300|0),tick=0;
+  let tz=0;if(pres){tz=taunts($('#tn'));crowd(true);tick=setInterval(()=>{ambTick();obs+=Math.random()*40|0;hr.textContent=`${obs.toLocaleString()} watching`;if(S.p.flash&&Math.random()<.22)flash=1},450)}
+  await sleep(pres?7000:5000);
+  clearInterval(tick);clearInterval(tz);crowd(false);mode='pick';msg.textContent=`Tap the ${T} targets`;setMood('focus','Which ones were they? Tap them!');hr.textContent=`Select ${T} balls`;
+  const t0=performance.now();
+  await new Promise(r=>{cv.onpointerdown=e=>{const rc=cv.getBoundingClientRect(),px=e.clientX-rc.left,py=e.clientY-rc.top;let best=null,bd=R*1.6;for(const o of b){const d=Math.hypot(o.x-px,o.y-py);if(!o.sel&&d<bd){bd=d;best=o}}if(!best)return;best.sel=true;tone(660,.06);if(b.filter(o=>o.sel).length===T){cv.onpointerdown=null;r()}}});
+  const rt=performance.now()-t0;mode='show';const hits=b.filter(o=>o.sel&&o.t).length;msg.textContent=`${hits} of ${T} correct`;setMood(hits===T?'yay':hits>=T/2?'happy':'oops',hits===T?'Perfect tracking!':hits>=T/2?'Nice work!':'Tricky one. Shake it off!');
+  await sleep(1400);run=false;cancelAnimationFrame(raf);
+  return{acc:hits/T,rt};
+}
+
+/* ---------- game 2: stress inoculation (colour-word drill) ---------- */
+const CL=[{n:'RED',c:'#ff4d5e',k:'d'},{n:'BLUE',c:'#4f8cff',k:'f'},{n:'GREEN',c:'#22c55e',k:'j'},{n:'YELLOW',c:'#facc15',k:'k'}];
+async function sitPhase(key){
+  const cfg=SIT[key];
+  st.innerHTML=`${buddy(cfg.stress?'worry':'happy',cfg.stress?(key==='C'?cLine():'Uh oh, the clock is ticking\u2026'):'Ink colour, not the word!',44)}<div class="hud"><span>${cfg.title}</span><span id="hr">${cfg.stress?'':'Accuracy first, then speed'}</span></div><div class="arena ${cfg.stress?'hot':''}" id="ar"><div class="word" id="wd">+</div><div class="bar"><i id="tb"></i></div><div class="msg" id="msg"></div><div class="taunt" id="tn"></div></div><div class="keys">${CL.map((c,i)=>`<button class="key" data-i="${i}" style="--k:${c.c}">${c.n.toLowerCase()}<small>key ${c.k.toUpperCase()}</small></button>`).join('')}</div>`;
+  const wd=$('#wd'),tb=$('#tb'),ar=$('#ar'),hr=$('#hr'),msg=$('#msg');
+  let resp=null,streak=0,obs=900+(Math.random()*300|0),tick=0;
+  const press=i=>{if(resp)resp(i)};
+  st.querySelectorAll('.key').forEach(k=>{k.onclick=()=>press(+k.dataset.i)});
+  const kh=e=>{const i=CL.findIndex(c=>c.k===e.key.toLowerCase());if(i>=0){e.preventDefault();press(i)}};
+  addEventListener('keydown',kh);
+  let tz=0;if(cfg.stress){tz=taunts($('#tn'));crowd(true);tick=setInterval(()=>{ambTick();obs+=Math.random()*30|0;hr.textContent=`${obs.toLocaleString()} watching · streak ${streak}`},400)}
+  const say=t=>{msg.textContent=t;setTimeout(()=>{if(msg.textContent===t)msg.textContent=''},550)};
+  for(let t=0;t<cfg.n;t++){
+    wd.textContent='+';wd.style.color='';tb.style.transition='none';tb.style.width='100%';
+    await sleep(cfg.stress?350:600);
+    const w=Math.random()*4|0;let ink=w;if(Math.random()<(S.p.emph==='focused'?.85:.7))while(ink===w)ink=Math.random()*4|0;
+    const sw=S.p.emph==='integrative'&&Math.random()<.2,tgt=sw?w:ink;
+    ar.classList.toggle('sw',sw);msg.textContent=sw?'Beep: tap the WORD':'';if(sw)tone(1800,.15,'sine',.09);
+    wd.textContent=CL[w].n;wd.style.color=CL[ink].c;
+    void tb.offsetWidth;tb.style.transition=`width ${cfg.limit}ms linear`;tb.style.width='0%';
+    const t0=performance.now();
+    const ans=await new Promise(r=>{resp=r;setTimeout(()=>r(-1),cfg.limit)});
+    resp=null;
+    const rec={rt:performance.now()-t0,cong:w===ink,sw,timeout:ans<0,correct:ans===tgt};
+    S.sit[key].push(rec);
+    if(rec.correct){streak++;tone(880,.05,'sine',.03);if(streak===3||streak===6||streak===10)setMood('yay',['','','','Three in a row!','','','You\u2019re on fire!','','','','Unstoppable!'][streak]);else if(streak===1)setMood('focus',cfg.stress?'Stay with it.':'Nice. Keep going.')}
+    else{streak=0;setMood('oops',rec.timeout?'Too slow! Next one.':'Oops! Shake it off.');say(key==='C'&&S.p.cond!=='control'?(S.p.cond==='mindset'?(S.say||'This is fuel'):(TECH[S.p.symptom]||TECH.blank).cue):(rec.timeout?'Too slow':'Wrong'));if(cfg.stress){tone(140,.25,'sawtooth',.07);if(S.p.flash){ar.classList.remove('err');void ar.offsetWidth;ar.classList.add('err')}}}
+  }
+  clearInterval(tick);clearInterval(tz);crowd(false);removeEventListener('keydown',kh);ar.classList.remove('sw');
+}
+
+/* ---------- skill acquisition: tactical reset ---------- */
+const box=[['in',3],['hold',3],['out',3],['hold',3]];
+const TECH={
+  blank:{name:'Box breathing + grounding',cue:'Here',steps:box,reps:2,why:'Your mind goes blank under pressure, so this reset slows your breathing and pulls your attention back to the present.',after:'Grounding: name 3 things you can see right now. Then say your cue word: "Here."'},
+  rush:{name:'Slow-exhale breathing',cue:'Smooth',steps:[['in',3],['out',5]],reps:3,why:'You rush under pressure. Breathing out for longer than you breathe in is linked to calming the body, and it sets a slower pace.',after:'Say to yourself: "Slow is smooth, smooth is fast."'},
+  overthink:{name:'Cue-word reset',cue:'Ink',steps:box,reps:2,why:'You overthink under pressure. One cue word gives your mind a single job instead of many worries.',after:'Pick one word for your next action and say it once: "Ink." Think about the task, not about how you are doing.'},
+  body:{name:'Physiological sigh',cue:'Loose',steps:[['in',2],['top',1],['out',5]],reps:3,why:'Your body tenses up under pressure. Two breaths in through the nose and one long breath out is one of the fastest known ways to lower tension.',after:'Drop your shoulders and say your cue word: "Loose."'}};
+async function breathe(){
+  const t=TECH[S.p.symptom]||TECH.blank;
+  st.innerHTML=`<div class="panel center"><h2>Reset: ${t.name}</h2><p class="muted">${t.why}</p><p><b>Press and hold the circle while you breathe in. Let go while you breathe out.</b><br>On a keyboard, hold the space bar.</p><div class="box" id="bx"><div class="orb" id="orb"></div></div><b id="bt" style="font-size:20px">Get ready…</b><p class="muted" id="sy" style="margin:0;min-height:1.5em"></p><p class="reframe" id="rf"></p></div>`;
+  const bt=$('#bt'),orb=$('#orb'),bx=$('#bx'),lab={in:'Breathe in',top:'Short extra sip in',hold:'Hold',out:'Breathe out slowly'},sc={in:'scale(2.2)',top:'scale(2.6)',out:'scale(1)'};
+  let hold=false,ok=0,all=0,want=null;
+  const set=v=>{hold=v;bx.classList.toggle('held',v)},up=()=>set(false);
+  bx.onpointerdown=e=>{e.preventDefault();set(true)};bx.onpointerup=up;bx.onpointerleave=up;bx.onpointercancel=up;
+  const kd=e=>{if(e.code==='Space'){e.preventDefault();set(true)}},ku=e=>{if(e.code==='Space')set(false)};
+  addEventListener('keydown',kd);addEventListener('keyup',ku);
+  const smp=setInterval(()=>{if(want===null){$('#sy').textContent='';return}all++;if(hold===want)ok++;$('#sy').textContent=hold===want?'In sync':want?'Hold while you breathe in':'Let go and breathe out'},200);
+  await sleep(1200);
+  for(let c=0;c<t.reps;c++)for(const[k,sec]of t.steps){bt.textContent=`${lab[k]} · ${c+1}/${t.reps}`;want=k==='in'||k==='top'?true:k==='out'?false:null;orb.style.transitionDuration=sec+'s';if(sc[k])orb.style.transform=sc[k];if(k==='in')tone(330,.4,'sine',.04);await sleep(sec*1000)}
+  clearInterval(smp);removeEventListener('keydown',kd);removeEventListener('keyup',ku);set(false);
+  S.eng=all?Math.round(ok/all*100):null;
+  bt.textContent=S.eng!=null?`You stayed in sync ${S.eng}% of the time`:'Done';$('#sy').textContent='';$('#rf').textContent=t.after;
+  await sleep(3500);
+}
+
+/* ---------- three reset conditions: a between-session experiment ---------- */
+const CONDS=['mindset','breath','control'];
+const CNAME={mindset:'Stress-is-fuel mindset',breath:'Calm-down breathing',control:'No reset (control)'};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const condName=c=>c==='breath'?`Calm-down breathing (${(TECH[S.p.symptom]||TECH.blank).name.toLowerCase()})`:CNAME[c];
+const skillName=()=>S.p.cond==='mindset'?'stress-is-fuel self-talk':(TECH[S.p.symptom]||TECH.blank).name.toLowerCase();
+function cLine(){return {mindset:'Heart racing? That’s fuel. Use it.',breath:`One breath out. "${(TECH[S.p.symptom]||TECH.blank).cue}."`,control:'Same pressure. Give it your best.'}[S.p.cond]}
+const SK='clutchLabStudy';
+function study(){try{return JSON.parse(localStorage.getItem(SK)||'[]')||[]}catch(e){return[]}}
+function assign(){const n={mindset:0,breath:0,control:0};for(const s of study())if(n[s.cond]!=null)n[s.cond]++;const lo=Math.min(...CONDS.map(c=>n[c])),pool=CONDS.filter(c=>n[c]===lo);return pool[Math.random()*pool.length|0]}
+function slider(id,lo,hi,a,b,v){return `<div class="lik"><div class="sud"><input type="range" id="${id}" min="${lo}" max="${hi}" value="${v}"><output id="${id}o">${v}</output></div><div class="ends"><span>${lo} = ${a}</span><span>${hi} = ${b}</span></div></div>`}
+function appraise(when){return new Promise(r=>{st.innerHTML=`<div class="panel">${buddy('calm','Quick check-in before the next round.')}<h3>${when}</h3><p class="muted">Three quick ratings. There are no right answers.</p>
+  <label>How demanding will the next round be for you?${slider('ad',1,7,'not at all','extremely',4)}</label>
+  <label>How able are you to handle what it demands?${slider('ar',1,7,'not at all','completely',4)}</label>
+  <label>Will your body’s stress response (heart, breathing, sweat) help or hurt your performance?${slider('ah',1,7,'definitely hurt','definitely help',4)}</label>
+  <button class="btn" id="go">Record ratings</button></div>`;
+  for(const id of['ad','ar','ah']){const s=$('#'+id);s.oninput=()=>{$('#'+id+'o').textContent=s.value}}
+  $('#go').onclick=()=>r({d:+$('#ad').value,r:+$('#ar').value,h:+$('#ah').value});window.scrollTo({top:0})})}
+const HEART='<svg viewBox="0 0 64 56" width="96" height="84"><path d="M32 52C12 38 4 28 4 17 4 9 10 4 17 4c6 0 11 4 15 9 4-5 9-9 15-9 7 0 13 5 13 13 0 11-8 21-28 35z" fill="#ff4d5e"/><path d="M9 27h11l4-8 6 16 5-12 3 4h17" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+function writeTask(intro,say,starters,ph){return new Promise(r=>{st.innerHTML=`<div class="panel">${buddy('happy',say)}${intro}${starters.length?`<div class="chips">${starters.map(c=>`<button type="button" class="chip">${c}</button>`).join('')}</div>`:''}<textarea id="adv" rows="3" maxlength="300" placeholder="${ph}"></textarea><p class="muted" style="margin:0;font-size:14px">Write at least a few words to continue.</p><button class="btn" id="go" disabled>Continue</button></div>`;
+  const t=$('#adv'),g=$('#go'),chk=()=>{const w=t.value.trim().split(/\s+/).filter(Boolean).length;g.disabled=w<6||starters.some(s=>s.trim()===t.value.trim())};
+  st.querySelectorAll('.chip').forEach(c=>{c.onclick=()=>{t.value=c.textContent;t.focus();chk()}});t.oninput=chk;g.onclick=()=>r(t.value.trim());window.scrollTo({top:0})})}
+function tapper(h,intro,beat){return new Promise(r=>{st.innerHTML=`<div class="panel center"><h2>${h}</h2><p>${intro}</p><div class="tapz"><span class="pulse ${beat?'cool':''}" id="pl"></span></div><button class="btn tapb" id="tp" type="button">Tap</button><p class="muted" id="tc" style="margin:0">0 of 12 taps</p><button class="btn alt" id="sk" type="button">Skip</button></div>`;
+  const ts=[],pl=$('#pl'),N=12,kick=()=>{pl.classList.remove('go');void pl.offsetWidth;pl.classList.add('go')};let mt=0;
+  if(beat)mt=setInterval(kick,833);
+  const done=v=>{clearInterval(mt);r(v)};
+  $('#tp').onclick=()=>{ts.push(performance.now());if(!beat)kick();tone(beat?520:300,.05,'sine',.04);$('#tc').textContent=`${ts.length} of ${N} taps`;
+    if(ts.length>=N){const iv=ts.slice(1).map((t,i)=>t-ts[i]).sort((a,b)=>a-b);done(Math.round(60000/iv[iv.length>>1]))}};
+  $('#sk').onclick=()=>done(null);$('#tp').focus();window.scrollTo({top:0})})}
+async function flip(items,title,ask){let right=0;
+  for(let i=0;i<items.length;i++){const[cue,bad,good,why]=items[i],o=Math.random()<.5?[[0,bad],[1,good]]:[[1,good],[0,bad]];
+    const v=await new Promise(rr=>{st.innerHTML=`<div class="panel"><p class="q" style="margin:0">${title} · ${i+1} of ${items.length}</p><h2>${cue}</h2><p class="muted">${ask}</p><div class="choice">${o.map(([v,t])=>`<button data-v="${v}"><b>${t}</b></button>`).join('')}</div><p class="reframe" id="fb" style="text-align:left;margin:0"></p></div>`;st.querySelectorAll('.choice button').forEach(b=>{b.onclick=()=>rr(+b.dataset.v)});window.scrollTo({top:0})});
+    if(v)right++;st.querySelectorAll('.choice button').forEach(b=>{b.disabled=true;if(b.dataset.v==='1')b.classList.add('pri')});
+    $('#fb').textContent=(v?'Yes. ':'Flip it. ')+why;await sleep(v?1900:3000)}
+  return right}
+function pickOne(h,sub,opts){return new Promise(r=>{st.innerHTML=`<div class="panel"><h2>${h}</h2><p class="muted">${sub}</p><div class="choice">${opts.map(o=>`<button><b>${o}</b></button>`).join('')}</div></div>`;st.querySelectorAll('.choice button').forEach(b=>{b.onclick=()=>r(b.textContent)});window.scrollTo({top:0})})}
+const FLIPT={noise:['The crowd is roaring','I can’t think with all this noise','The energy in the room is fuel','Noise raises your arousal, and arousal is energy you can use.'],
+  time:['The clock is running down','I’m running out of time','My body is speeding up to meet the clock','Urgency sharpens focus when you read it as readiness.'],
+  judge:['Everyone is watching you','They’re waiting for me to mess up','This matters, so I’m switched on','Being watched means it matters. Your body is responding to that.'],
+  thoughts:['“What if I choke?”','I’m probably going to choke','That’s just my body revving up','The thought is a sign of arousal, not a prediction.']};
+async function mindset(){
+  const bpm=await tapper('Reset: feel your fuel','Put two fingers on the side of your neck or on your wrist. Tap the button every time you feel a beat.',false),ok=bpm&&bpm>=40&&bpm<=200;
+  S.bpm=ok?bpm:null;
+  await panel(`<div class="heart" aria-hidden="true" style="--b:${ok?(60/bpm).toFixed(2):.8}s">${HEART}</div><h2>${ok?`${bpm} beats a minute of fuel`:'That pounding is fuel'}</h2><p>Every beat pushes oxygen-rich blood to your brain and muscles. A racing heart is not your body breaking down. It is your body getting ready to perform.</p>`,'Next',true);
+  const n=await flip([['Your heart is pounding','I’m about to choke','My body is getting me ready','A faster heart sends more oxygen to your brain.'],FLIPT[S.p.trig]||FLIPT.judge,['You just made a mistake','I’m just not good at this','My brain is finding what to fix','Mistakes under pressure are how the brain rewires. It gets stronger with every rep.']],'Flip the reading','Which reading helps you perform?');
+  S.eng=Math.round(n/3*100);
+  S.say=await pickOne('Pick your cue for the next round','It flashes up if you slip, so you can flip the reading in the moment.',['This is fuel','Heart up, game on','Nerves mean I care']);
+}
+async function control(){
+  await tapper('Short break: tap the rhythm','Tap the button in time with the pulsing circle.',true);
+  await panel(`<h2>A quick fact about colour</h2><p>Your eyes have three kinds of cone cells. Each responds best to a different part of the light spectrum: long, medium or short wavelengths. Your brain compares them to build every colour you see.</p>`,'Next',true);
+  const n=await flip([['Which cones respond most to red light?','Short-wavelength cones','Long-wavelength cones','Red light has the longest wavelengths we can see.'],['Which cells handle dim light?','Cone cells','Rod cells','Rods work in low light but cannot tell colours apart.'],['Roughly how many cone cells are in each eye?','About 6,000','About 6 million','Rods are even more common: around 120 million.']],'Colour quiz','Pick the correct answer.');
+  S.eng=Math.round(n/3*100);
+  S.say=await pickOne('Pick a colour you like','Any one. There is no right answer.',['Blue','Green','Orange']);
+}
+function saveStudy(R){try{const a=study(),p=S.p,tr=[];for(const k of['A','B','C'])S.sit[k].forEach((x,i)=>tr.push([k,i+1,x.cong?1:0,x.sw?1:0,x.timeout?1:0,x.correct?1:0,Math.round(x.rt)]));
+  a.push({id:Date.now().toString(36),d:new Date().toISOString(),who:p.name||'Trainee',cond:p.cond,pick:p.condPick,quick:p.quick?1:0,field:p.field,level:p.level,emph:p.emph,sym:p.symptom,sleep:p.sleep,lim:S.cfg.limit,suds:[S.suds.s0,S.suds.s1,S.suds.s2,S.suds.s3],pre:S.appr.pre,post:S.appr.post,accB:R.B.acc,accC:R.C.acc,cost:R.cost,gain:R.gain,mc:R.mc,mp:R.mp,idx:R.index,say:S.say||'',eng:S.eng,bpm:S.bpm,tr});
+  localStorage.setItem(SK,JSON.stringify(a.slice(-300)))}catch(e){}}
+const fin=Number.isFinite,r1=v=>fin(v)?v.toFixed(1):'',r2=v=>fin(v)?v.toFixed(2):'';
+function csv(){const H=['session','date','participant','condition','assignment','short_demo','field','level','emphasis','reacts_by','sleep','time_limit_ms','suds_start','suds_after_tracking','suds_after_phase2','suds_after_phase3','demand_pre','resource_pre','stress_helps_pre','demand_post','resource_post','stress_helps_post','track_calm','track_pressure','reset_gain_ies_pct','pressure_cost_ies_pct','clutch_index','cue_or_choice','reset_engagement_pct','heart_bpm','phase','trial','congruent','rule_flip','timeout','correct','rt_ms'];
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=[H.join(',')];for(const s of study()){const P=s.pre||{},Q=s.post||{},su=s.suds||[];const head=[s.id,s.d,s.who,s.cond,s.pick,s.quick,s.field,s.level,s.emph,s.sym,s.sleep,s.lim,su[0],su[1],su[2],su[3],P.d,P.r,P.h,Q.d,Q.r,Q.h,r2(s.mc),r2(s.mp),r1(s.gain),r1(s.cost),s.idx,s.say,s.eng,s.bpm];
+    for(const t of s.tr||[])L.push([...head,...t].map(q).join(','))}return L.join('\n')}
+function studyHTML(){const a=study();if(!a.length)return '<p class="muted">No finished sessions yet.</p>';
+  const m=xs=>{const v=xs.filter(fin);return v.length?v.reduce((s,x)=>s+x,0)/v.length:NaN};
+  const g={};for(const c of CONDS){const s=a.filter(x=>x.cond===c),ap=s.filter(x=>x.pre&&x.post);g[c]={n:s.length,gain:m(s.map(x=>x.gain)),dacc:m(s.map(x=>(x.accC-x.accB)*100)),drat:m(ap.map(x=>x.post.d/x.post.r-x.pre.d/x.pre.r)),dh:m(ap.map(x=>x.post.h-x.pre.h)),dsuds:m(s.map(x=>x.suds?x.suds[3]-x.suds[2]:NaN))}}
+  const f=(v,d=0,u='')=>fin(v)?(v>0?'+':'')+v.toFixed(d)+u:'–',ctl=g.control.gain;
+  const rows=CONDS.map(c=>`<tr><td>${CNAME[c]}</td><td>${g[c].n}</td><td>${f(g[c].gain,0,'%')}</td><td>${c!=='control'&&fin(ctl)&&fin(g[c].gain)?f(g[c].gain-ctl,0,' pts'):'–'}</td><td>${f(g[c].dacc,0,' pts')}</td><td>${f(g[c].drat,2)}</td><td>${f(g[c].dh,1)}</td><td>${f(g[c].dsuds,1)}</td></tr>`).join('');
+  const minN=Math.min(...CONDS.map(c=>g[c].n));
+  return `<p class="muted" style="margin-top:8px">Each row is one reset. Phase 3 always comes after phase 2, so everyone improves a little from practice. The control row measures that practice effect, so <b>beyond control</b> is what a reset adds on top of practice.</p><div class="scroll"><table><thead><tr><th>Reset</th><th>Sessions</th><th>Reset gain (IES)</th><th>Beyond control</th><th>Accuracy change</th><th>Threat ratio change</th><th>"Stress helps" change</th><th>SUDS change</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note" style="margin-top:10px">${minN<20?`Smallest group: ${minN} session${minN===1?'':'s'}. Differences between groups mean very little until each has roughly 20 or more, so treat this as a demonstration of the method, not a result.`:'Every group has 20+ sessions. Differences are starting to be worth a closer look, ideally with a statistical test on the exported data.'} A negative threat ratio change means the person moved toward challenge.</p><div class="acts" style="margin-top:10px"><button class="btn alt" type="button" data-act="csv">Copy all data as CSV</button><button class="btn alt" type="button" data-act="clr">Clear experiment data</button><span class="muted" data-act="msg" style="align-self:center"></span></div>`}
+function bindStudy(root){const msg=root.querySelector('[data-act=msg]'),c=root.querySelector('[data-act=csv]'),x=root.querySelector('[data-act=clr]');if(!c)return;
+  c.onclick=async()=>{try{await navigator.clipboard.writeText(csv());msg.textContent='Copied. Paste it into a spreadsheet.'}catch(e){msg.textContent='Copy was blocked by the browser.'}};
+  let arm=false;x.onclick=()=>{if(!arm){arm=true;x.textContent=`Tap again to delete ${study().length} sessions`;return}try{localStorage.removeItem(SK)}catch(e){}arm=false;x.textContent='Clear experiment data';msg.textContent='Experiment data cleared.';renderStudy()}}
+function renderStudy(){const el=$('#study');if(!el)return;const n=study().length;if(!n){el.innerHTML='';return}el.innerHTML=`<details class="card" style="margin:0 0 18px"><summary>Experiment results so far (${n} session${n===1?'':'s'} on this device)</summary>${studyHTML()}</details>`;bindStudy(el)}
+const apL=a=>{const q=a.d/a.r;return q<.9?['Challenge','good']:q>1.1?['Threat','bad']:['Balanced','ok']};
+function apprCard(){const a=S.appr.pre,b=S.appr.post;if(!a||!b)return '';const la=apL(a),lb=apL(b),cn=S.p.cond,qa=a.d/a.r,qb=b.d/b.r;
+  const moved=qb<qa-.05?'moved toward challenge':qb>qa+.05?'moved toward threat':'stayed about the same';
+  return `<div class="card"><span class="q">Challenge or threat?</span><h2 style="margin-top:4px">${la[0]} → ${lb[0]}</h2><p>Before each pressure phase you rated how demanding it would be and how able you were to handle it. When your resources feel bigger than the demands, the body tends to show a <b>challenge</b> response: the heart pumps more blood and the blood vessels open up. When the demands feel bigger, it shows a <b>threat</b> response and the vessels tighten. This is the biopsychosocial model of challenge and threat used in Jamieson's lab.</p>
+  <div class="scroll"><table><thead><tr><th>Rating (1–7)</th><th>Before phase 2</th><th>Before phase 3</th></tr></thead><tbody><tr><td>How demanding</td><td>${a.d}</td><td>${b.d}</td></tr><tr><td>Able to handle it</td><td>${a.r}</td><td>${b.r}</td></tr><tr><td>Demands ÷ resources</td><td class="${la[1]}">${qa.toFixed(2)} ${la[0]}</td><td class="${lb[1]}">${qb.toFixed(2)} ${lb[0]}</td></tr><tr><td>Stress response will help (7) or hurt (1)</td><td>${a.h}</td><td>${b.h}</td></tr></tbody></table></div>
+  <p class="note" style="margin:12px 0 0">After the ${cn==='control'?'neutral break':condName(cn).toLowerCase()}, your appraisal ${moved}${cn==='mindset'?(b.h>a.h?', and you rated your stress response as more helpful. That is exactly what the stress-is-fuel lesson is designed to change.':'. The stress-is-fuel lesson aims to make your stress response feel more helpful, and this time your rating did not go up.'):'.'}</p>
+  ${cn==='mindset'?`<p class="note" style="margin:8px 0 0"><b>Your reset:</b> ${S.bpm?`you measured your heart at ${S.bpm} beats a minute, `:''}picked the helpful reading ${Math.round((S.eng||0)*3/100)} of 3 times, and chose the cue “${esc(S.say)}”.</p>`:cn==='breath'&&S.eng!=null?`<p class="note" style="margin:8px 0 0"><b>Your reset:</b> you stayed in sync with the breathing pace ${S.eng}% of the time.</p>`:''}</div>`}
+
+/* ---------- analysis ---------- */
+const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:NaN;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function sumPhase(a,limit){const c=a.filter(r=>r.correct),acc=a.length?c.length/a.length:0,rt=c.length?mean(c.map(r=>r.rt)):limit;
+  return{n:a.length,acc,rt,to:a.filter(r=>r.timeout).length,ce:a.filter(r=>!r.correct&&!r.timeout).length,ies:rt/Math.max(acc,.05)}}
+function analyse(){
+  const A=sumPhase(S.sit.A,SIT.A.limit),B=sumPhase(S.sit.B,SIT.B.limit),C=sumPhase(S.sit.C,SIT.C.limit);
+  const inc=S.sit.A.filter(r=>r.correct&&!r.cong).map(r=>r.rt),con=S.sit.A.filter(r=>r.correct&&r.cong).map(r=>r.rt);
+  const stroop=inc.length&&con.length?mean(inc)-mean(con):NaN;
+  const mc=mean(S.mot.calm.map(t=>t.acc)),mp=mean(S.mot.pres.map(t=>t.acc));
+  const composure=mc>0?mp/mc*100:(mp>0?100:0);
+  const cost=(B.ies-A.ies)/A.ies*100, gain=(B.ies-C.ies)/B.ies*100;
+  const index=Math.round(.4*clamp(composure,0,100)+.35*clamp(100-Math.max(0,cost),0,100)+.25*clamp(50+gain,0,100));
+  const errs=B.to+C.to,comm=B.ce+C.ce;
+  const style=errs>=3&&errs>comm*1.5?'freeze':comm>=3&&comm>errs*1.5?'rush':(errs+comm)<=3?'steady':'mixed';
+  const band=index>=80?'Locked in':index>=60?'Adaptive':index>=40?'Strained':'Overloaded';
+  return{A,B,C,stroop,mc,mp,composure,cost,gain,index,style,band};
+}
+const pct=v=>(isFinite(v)?Math.round(v):'–')+'%';
+const sgn=v=>isFinite(v)?(v>0?'+':'')+Math.round(v)+'%':'–';
+const ms=v=>isFinite(v)?Math.round(v)+' ms':'–';
+
+const pc=x=>Math.round(x*100)+'%';
+const FIELD={athlete:['Game-day simulation','A tracking round right after a sprint or drill, with teammates making noise.',8],medicine:['Clinical call-out','Colour game while calling each answer out loud, as if reading vitals to a team.',6],tactical:['No-warning start','Have someone start a pressure round at a random moment without telling you.',6],student:['Test-day simulation','10 minutes of timed practice questions, using your reset first.',12],stage:['Show-day simulation','Play crowd noise and perform a short piece, using your reset beforehand.',10],other:['Real-life cue','Add one cue from your own pressure moment (a sound, a timer, an audience) to a pressure round.',6]};
+function recs(R){
+  const p=S.p,t=TECH[p.symptom]||TECH.blank,sd=S.suds,out=[];
+  if(R.style==='freeze')out.push(['Stop freezing','You ran out of time a lot. Your next session starts with a longer time limit, which shortens only once you get 85% right. Small steps up in pressure is how stress inoculation works.']);
+  else if(R.style==='rush')out.push(['Slow down to speed up','You answered fast but often wrong. Use a "see it, then hit it" rule: half a second to check before you tap.']);
+  else if(R.B.acc>=.85)out.push(['Make it harder','You handled this level well, so your next session is set to be harder.']);
+  else out.push(['Hold this level',`You got ${pc(R.B.acc)} right under pressure. Stay at this level until you are above 85%, then the app will make it harder.`]);
+  out.push({calm:['Own your calm',`Your goal is staying calm. Your stress went from ${sd.s0} at the start to ${sd.s2} under pressure. Practise ${skillName()} for 2 minutes a day so it works automatically.`],
+    fast:['Speed with control',`Your goal is faster decisions. Under pressure you averaged ${ms(R.B.rt)} per answer. Use the speed ladder in your plan, and never let accuracy drop below 80%.`],
+    focus:['Stretch your focus',`Your goal is holding focus longer. You tracked ${pc(R.mp)} of targets under pressure. Add one extra tracking round each session.`],
+    recover:['Reset after mistakes',`Your goal is bouncing back. You made ${R.B.to+R.B.ce} mistakes in the pressure phase. After each one, take one long breath out and say "${t.cue}".`]}[p.goal]);
+  if(p.mist!=='quick'&&p.goal!=='recover')out.push(['Break the mistake chain',`You said ${p.mist==='snow'?'one mistake turns into more':'mistakes stick with you'}. Your plan includes mistake-recovery drills: after each error, one long breath out and "${t.cue}".`]);
+  out.push(p.cond==='control'?['Try a real reset next time','This session you were in the control group, so you got a neutral break instead of a reset. Next time, try the stress-is-fuel mindset or a breathing reset and compare.']:R.gain>5?['Keep using your reset',`The ${condName(p.cond).toLowerCase()} helped you this session. Use it before every big moment.`]:['Practise the reset when calm',`The ${condName(p.cond).toLowerCase()} did not help much yet, which is normal at first. Practise it when calm so it works when you need it.`]);
+  return out;
+}
+function afterErr(a){let n=0,c=0;for(let i=1;i<a.length;i++)if(!a[i-1].correct){n++;if(a[i].correct)c++}return n?c/n:NaN}
+function mistakeNote(){const a=[...S.sit.B,...S.sit.C],ae=afterErr(a),ov=a.filter(r=>r.correct).length/Math.max(1,a.length),said={quick:'you shake mistakes off quickly',linger:'mistakes bug you for a while',snow:'one mistake turns into more'}[S.p.mist];
+  if(!isFinite(ae))return `You made no mistakes under pressure, so there was nothing to bounce back from. You said ${said}.`;
+  const v=ae>=ov-.05?'you bounced back well':'your accuracy dropped right after mistakes';
+  return `Right after a mistake you got ${Math.round(ae*100)}% of the next answers right, compared with ${Math.round(ov*100)}% overall, so ${v}. You said ${said}${(ae>=ov-.05)===(S.p.mist==='quick')?', and the data agrees':', but the data suggests otherwise'}.`}
+function insight(R){
+  const sy=S.p.symptom,sty=R.style,said={blank:'your mind goes blank',rush:'you rush',overthink:'you overthink',body:'your body tenses up'}[sy];
+  const showed={freeze:'freezing (running out of time)',rush:'rushing (fast but wrong answers)',mixed:'a mix of slow and wrong answers',steady:'very few errors'}[sty];
+  if((sy==='blank'&&sty==='freeze')||(sy==='rush'&&sty==='rush'))return `You told us ${said} under pressure, and your data agrees. That makes it a clear first target.`;
+  if(sty==='steady')return `You told us ${said} under pressure, but your results stayed steady. Pressure may feel worse than it actually affects you, which is a good sign.`;
+  if(sy==='overthink'||sy==='body')return `You told us ${said} under pressure. In the data, that showed up as ${showed}.`;
+  return `You told us ${said}, but your data showed ${showed}. People often notice one reaction while a different one costs them more points.`;
+}
+function nextSettings(R){
+  const c=S.cfg,n={...c},why=[],tired=S.p.sleep==='poor';
+  if(tired&&R.B.acc>=.85){why.push('same time limit, because you slept badly and today may not show your best')}
+  else if(R.B.acc>=.85&&R.B.to<=1){n.limit=Math.max(700,c.limit-150);why.push('a shorter time per word, because you handled this level')}
+  else if(R.style==='freeze'||R.B.acc<.6){n.limit=Math.min(1800,c.limit+200);why.push('more time per word, so you can build up gradually')}
+  if(R.composure>=90){n.ps=Math.min(4.6,+(c.ps+.4).toFixed(1));why.push('faster balls')}
+  else if(R.composure<70){n.ps=Math.max(2.4,+(c.ps-.3).toFixed(1));why.push('slightly slower balls')}
+  if(R.mp>=.9&&R.composure>=95){n.T=Math.min(6,c.T+1);why.push('one more target')}
+  else if(R.mp<.5&&c.T>3){n.T=c.T-1;why.push('one fewer target')}
+  return{n,why};
+}
+function plan(R,n){
+  const p=S.p,t=TECH[p.symptom]||TECH.blank,L=(n.limit/1000).toFixed(1);
+  const sc={track:clamp(R.composure,0,100),decide:clamp(100-Math.max(0,R.cost),0,100),reset:clamp(50+R.gain,0,100)};
+  const weak=Object.keys(sc).sort((a,b)=>sc[a]-sc[b])[0];
+  const D={track:['Tracking under load',`30 seconds of jumping jacks, then 3 pressure tracking rounds with ${n.T} targets.`,8],
+    decide:['Pressure decisions',`2 rounds of the colour game at ${L} s per word. Aim for 85% correct before going faster.`,6],
+    reset:['Reset practice',`3 minutes of ${skillName()} while calm, then 1 pressure round using it.`,6],
+    calm:['Calm on command',`${cap(skillName())} for 2 minutes, then a pressure round. Rate your stress before and after.`,5],
+    fast:['Speed ladder',`Colour game: start at ${L} s per word and drop 0.1 s each round until accuracy falls below 80%.`,7],
+    focus:['Endurance focus','Tracking rounds back to back for 5 minutes with no break. Note when your accuracy starts to drop.',7],
+    recover:['Mistake recovery',`Colour game under pressure. After every mistake: one long breath out and "${t.cue}" before the next answer.`,6],
+    field:FIELD[p.field]||FIELD.other,
+    emph:p.emph==='integrative'?['Multi-sensory mix','Colour game while saying each answer out loud and tapping your foot to the ticking clock.',6]:['Precision focus','Tracking only. Change one thing (more targets or faster balls) and record your exact score.',6],
+    retest:['Retest','Run the full Clutch Lab session and compare your Clutch Index.',7]};
+  const order=[weak,p.goal,p.mist!=='quick'?'recover':'field',weak,'emph','reset',p.goal,weak,'field',p.mist==='snow'?'recover':'emph','reset'];
+  const count={week:6,month:11,overall:11}[p.tl]||11,rows=[],f={5:.6,10:1,15:1.5}[p.mins]||1;
+  for(let i=0;i<count;i++){const d=D[order[i%order.length]];rows.push([d[0],d[1],Math.max(3,Math.round(d[2]*f))])}rows.push([D.retest[0],D.retest[1],7]);
+  const label=i=>p.tl==='week'?`Day ${i+1}`:p.tl==='overall'?`Week ${Math.floor(i/3)+1} (${i<6?'build':'push'}), ${['Mon','Wed','Fri'][i%3]}`:`Week ${Math.floor(i/3)+1}, ${['Mon','Wed','Fri'][i%3]}`;
+  return{weak,rows,label};
+}
+const PK='clutchLabProfiles';
+function allProfiles(){try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return{}}}
+const profKey=()=>(S.p.name||'Trainee').trim().toLowerCase();
+function getProf(){return allProfiles()[profKey()]||{}}
+function putProf(o){try{const a=allProfiles(),k=profKey();a[k]={...(a[k]||{}),...o,p:S.p,saved:new Date().toISOString()};localStorage.setItem(PK,JSON.stringify(a));return true}catch(e){return false}}
+function loadHist(){return getProf().hist||[]}
+function saveHist(h){putProf({hist:h.slice(-20)})}
+function loadNext(){return getProf().next||null}
+function saveNext(n){putProf({next:n})}
+function renderBack(){
+  const a=allProfiles(),list=Object.values(a).filter(x=>x&&x.p).sort((x,y)=>(y.saved||'').localeCompare(x.saved||''));
+  const el=$('#back');if(!list.length){el.innerHTML='';return}
+  el.innerHTML=`<h3>Welcome back</h3><p class="muted" style="margin:0">Tap your name to load your saved answers and training level.</p>${list.map((x,i)=>{const h=(x.hist||[]).slice(-1)[0];return `<button type="button" class="prof" data-i="${i}"><span><b>${esc(x.p.name||'Trainee')}</b><small>${h?`Last session ${new Date(h.d).toLocaleDateString()} · Clutch Index ${h.i}`:'Saved'}${x.next?` · next level: ${(x.next.limit/1000).toFixed(1)} s, ${x.next.T} targets`:''}</small></span></button>`}).join('')}<p class="muted" style="margin:4px 0 0;font-size:14px">New here? Fill in the form below.</p>`;
+  el.querySelectorAll('.prof').forEach(btn=>{btn.onclick=()=>{const p=list[+btn.dataset.i].p;
+    $('#nm').value=p.name||'';for(const[id,k]of[['fd','field'],['lv','level'],['sy','symptom'],['gl','goal'],['tl','tl'],['tg','trig'],['mk','mist'],['mn','mins']])if(p[k]!=null)$('#'+id).value=String(p[k]);
+    $('#sl').value='ok';const em=document.querySelector(`input[name=em][value="${p.emph}"]`);if(em)em.checked=true;$('#snd').checked=p.sound!==false;$('#fl').checked=p.flash!==false;
+    $('#sl').focus();$('#sl').scrollIntoView({block:'center'});$('#slnote').textContent=`Welcome back, ${p.name||'Trainee'}! Your answers are loaded. Just tell us how you slept, then begin.`}});
+}
+renderBack();renderStudy();
+async function practice(){
+  const nx=loadNext();if(nx)S.cfg={...nx};
+  const w=S.weak||'decide';let a=0,cmp=0,what='';
+  if(w==='track'){
+    await panel(`<h2>Extra practice: tracking under load</h2><p>2 pressure rounds at your new level: ${S.cfg.T} targets and faster balls.</p>`,'Start',false,'Let’s go again! I’ll be right here.','focus');
+    const r=[];for(let i=0;i<2;i++)r.push(await motTrial(true,`Practice round ${i+1} of 2`));
+    a=mean(r.map(x=>x.acc));cmp=S.lastR.mp;what='of the targets tracked under pressure';
+  }else{
+    if(w==='reset')await (S.p.cond==='mindset'?mindset():breathe());
+    else await panel(`<h2>Extra practice: pressure decisions</h2><p>One pressure round of the colour game at your new level: ${(S.cfg.limit/1000).toFixed(1)} s per word.</p>`,'Start',false,'One more round! Colour, not word.','focus');
+    SIT.P={title:'Extra practice · pressure',n:12,limit:S.cfg.limit,stress:true};S.sit.P=[];
+    await sitPhase('P');a=sumPhase(S.sit.P,SIT.P.limit).acc;cmp=S.lastR.B.acc;what=`right at ${(SIT.P.limit/1000).toFixed(1)} s per word`;
+  }
+  const g=getProf();putProf({prac:[...(g.prac||[]),{d:new Date().toISOString(),w,a}].slice(-50)});
+  const better=a>=cmp;
+  const i=await choose(`<h2>Practice done: ${Math.round(a*100)}% ${what}</h2><p>In your main session you got ${Math.round(cmp*100)}% under pressure${better?', so this was as good or better!':'. Practice rounds are often harder because the level went up, so don’t worry.'}</p>`,
+    [['Practise again','Another short round at the same level.'],['Save and come back later','Your progress and level are saved for next time.']],better?'Look at you go!':'That was a tough level. Proud of you!',better?'yay':'happy');
+  if(i===0)return practice();
+  finish();
+}
+function finish(){
+  const ok=putProf({});
+  st.innerHTML=`<div class="panel center">${buddy('calm',ok?'See you next time! I’ll remember where we left off.':'See you next time!',72)}<h2>${ok?'Your progress is saved':'Saving isn’t available here'}</h2><p class="muted">${ok?`Everything is saved under <b>${esc(S.p.name||'Trainee')}</b> on this device and browser. Next time, tap your name under "Welcome back" on the start screen, and your new training level loads automatically.`:'This browser blocked saving, so your progress will not be remembered. Try opening the app in a normal browser window.'}</p><button class="btn" id="home">Back to start</button></div>`;
+  $('#home').onclick=()=>{$('#lab').hidden=true;$('#intro').hidden=false;setStep(0);renderBack();renderStudy();window.scrollTo({top:0})};
+}
+function report(){
+  const R=analyse(),p=S.p,name=p.name||'Trainee',date=new Date(),sd=S.suds;
+  const hist=loadHist();const prev=hist[hist.length-1];
+  hist.push({d:date.toISOString(),i:R.index,c:Math.round(R.composure),k:Math.round(R.cost),g:Math.round(R.gain)});saveHist(hist);saveStudy(R);
+  const bandTxt={'Locked in':'Pressure barely touched you.','Adaptive':'Pressure affected you a little, and you adjusted.','Strained':'Pressure clearly pulled your performance down.','Overloaded':'Pressure took over this time. That is your starting point, not a final verdict.'}[R.band];
+  const styleTxt={freeze:['You freeze','When pressure hit, you tended to stall and run out of time. This is the amygdala hijack from the article: the panic response slows down the decision-making part of your brain.'],rush:['You rush','When pressure hit, you sped up but made more wrong choices. This is the "fight" side of the stress response: more energy, less control.'],steady:['You stay steady','You made very few mistakes under pressure. This is the "gear shift" from the article working: stress sharpened your focus instead of breaking it.'],mixed:['A bit of both','Under pressure you sometimes froze and sometimes rushed. Neither pattern took over.']}[R.style];
+  const v=(x,g,o,lbl)=>x>=g?['good',lbl[0]]:x>=o?['ok',lbl[1]]:['bad',lbl[2]];
+  const k1=v(R.composure,90,70,['Barely','A little','A lot']);
+  const k2=v(-R.cost,-15,-40,['Barely','Somewhat','A lot']);
+  const k3=v(R.gain,5,-5,['Yes','Not much','Not yet']);
+  const mini=(a,b,la,lb,max=1)=>`<div class="mini"><span>${la}</span><div class="track"><i style="width:${clamp(a/max*100,2,100)}%"></i></div><span>${lb}</span><div class="track"><i class="h" style="width:${clamp(b/max*100,2,100)}%"></i></div></div>`;
+  const pc=x=>Math.round(x*100)+'%';
+  const tr=(l,s)=>`<tr><td>${l}</td><td>${pct(s.acc*100)}</td><td>${ms(s.rt)}</td><td>${s.to}</td><td>${s.ce}</td><td>${Math.round(s.ies)}</td></tr>`;
+  const histRows=hist.slice(-6).reverse().map(h=>`<tr><td>${new Date(h.d).toLocaleDateString()}</td><td>${h.i}</td><td>${h.c}%</td><td>${h.k>0?'+':''}${h.k}%</td><td>${h.g>0?'+':''}${h.g}%</td></tr>`).join('');
+  const r=recs(R);
+  st.innerHTML=`<article class="rep">
+    <div class="rhead"><div><p class="muted" style="margin:0">${esc(name)}'s Clutch Report · ${date.toLocaleDateString()}</p><h1>${R.band}</h1><p style="margin:0;font-size:18px">${bandTxt}</p></div>
+      <div class="big">${R.index}<small>out of 100${prev?` · ${R.index-prev.i>=0?'+':''}${R.index-prev.i} since last time`:''}</small></div></div>
+    <div><div class="scale" aria-hidden="true"><span>Overloaded</span><span>Strained</span><span>Adaptive</span><span>Locked in</span><b style="left:${clamp(R.index,1,99)}%"></b></div>
+      <p class="muted" style="margin:6px 0 0;font-size:14px">The Clutch Index combines how much pressure hurt your tracking, how much it slowed your decisions, and how well you recovered.</p><p class="note" style="margin-top:12px"><b>Built from your answers:</b> ${{new:'newer to pressure',some:'some pressure experience',lots:'lots of pressure experience'}[p.level]} · throws you off: ${{noise:'noise',time:'the clock',judge:'being watched',thoughts:'negative thoughts'}[p.trig]} · goal: ${{calm:'stay calm',fast:'decide faster',focus:'focus longer',recover:'bounce back'}[p.goal]} · your reset: ${condName(p.cond)}${p.condPick==='random'?' (randomly assigned)':''} · ${p.emph} emphasis</p></div>
+
+    <h2 style="margin:8px 0 0">Your 3 key results</h2>
+    <div class="k3">
+      <div class="tile"><span class="q">Did pressure hurt your tracking?</span><b class="${k1[0]}">${k1[1]}</b><p>You tracked ${pc(R.mc)} of the balls correctly when calm and ${pc(R.mp)} under pressure.</p>${mini(R.mc,R.mp,'Calm','Pressure')}</div>
+      <div class="tile"><span class="q">Did pressure slow your decisions?</span><b class="${k2[0]}">${k2[1]}</b><p>In the colour game you got ${pc(R.A.acc)} right when calm and ${pc(R.B.acc)} under pressure, averaging ${ms(R.A.rt)} vs ${ms(R.B.rt)} per answer.</p>${mini(R.A.acc,R.B.acc,'Calm','Pressure')}</div>
+      <div class="tile"><span class="q">${p.cond==='control'?'Did practice alone help? (control)':'Did your reset help?'}</span><b class="${k3[0]}">${k3[1]}</b><p>Under the same pressure you got ${pc(R.C.acc)} right after the ${p.cond==='control'?'neutral break':condName(p.cond).toLowerCase()}, compared with ${pc(R.B.acc)} before it. Your stress went from ${sd.s2} to ${sd.s3} out of 10.</p>${mini(R.B.acc,R.C.acc,'Before','After')}</div>
+    </div>
+
+    ${apprCard()}
+
+    <div class="card"><span class="q">Your stress type</span><h2 style="margin-top:4px">${styleTxt[0]}</h2><p style="margin:0">${styleTxt[1]}</p><p class="note" style="margin:12px 0 0"><b>What you told us vs. what your data shows:</b> ${insight(R)}</p><p class="note" style="margin:8px 0 0"><b>Bouncing back:</b> ${mistakeNote()}</p>${p.sleep==='poor'?'<p class="note" style="margin:8px 0 0"><b>Sleep note:</b> you slept badly last night. Poor sleep is known to slow reactions and weaken attention, so treat today as a tough-day baseline.</p>':''}</div>
+
+    <div class="card"><h2>Do this next</h2><ol class="recs">${r.slice(0,2).map(x=>`<li><b>${x[0]}.</b> ${x[1]}</li>`).join('')}</ol>${r.length>2?`<details><summary>More tips (${r.length-2})</summary><ol class="recs" start="3">${r.slice(2).map(x=>`<li><b>${x[0]}.</b> ${x[1]}</li>`).join('')}</ol></details>`:''}
+      <p class="muted" style="margin:10px 0 0">${p.tl==='week'?'Train daily until your big moment, but keep sessions short.':'Train 3–4 times a week, about a day apart.'} ${p.emph==='integrative'?'For your integrative emphasis, say each colour out loud while you tap it.':'For your focused emphasis, change only one thing per session and track that number.'}</p></div>
+
+    ${(()=>{const NS=nextSettings(R);saveNext({...NS.n,level:p.level,emph:p.emph});const PL=plan(R,NS.n);S.weak=PL.weak;S.lastR=R;const wk={track:'keeping your tracking steady under pressure',decide:'making decisions under pressure',reset:'recovering with your reset'}[PL.weak];
+      return `<div class="card"><h2>Your next 3 training sessions</h2><p>Your weakest area this session was <b>${wk}</b>, so it shows up most often. Your goal, your field and your emphasis are mixed in too.${p.tl==='week'?' Your big moment is within a week, so this plan is daily.':p.tl==='overall'?' You want to improve overall, so this 4-week plan builds the skill for 2 weeks, then pushes the pressure for 2 weeks.':' This plan runs 3 days a week until your big moment.'} Each session is sized for your ${p.mins} minutes.</p><div class="scroll"><table class="plan stack"><thead><tr><th>When</th><th>Drill</th><th>What to do</th><th>Time</th></tr></thead><tbody>${PL.rows.slice(0,3).map((r,i)=>`<tr><td>${PL.label(i)}</td><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]} min</td></tr>`).join('')}</tbody></table></div>
+      ${PL.rows.length>3?`<details><summary>See the full plan (${PL.rows.length} sessions)</summary><div class="scroll"><table class="plan"><tbody>${PL.rows.slice(3).map((r,i)=>`<tr><td>${PL.label(i+3)}</td><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]} min</td></tr>`).join('')}</tbody></table></div></details>`:''}<p class="note" style="margin-top:12px"><b>Your next session adjusts automatically, just for ${esc(name)}:</b> ${NS.why.length?NS.why.join(', '):'same settings, because this level is still the right challenge'}. Next time you get ${(NS.n.limit/1000).toFixed(1)} s per word and ${NS.n.T} targets to track.</p></div>`})()}
+    <div class="card">
+      <details><summary>Full data for coaches and experts</summary>
+        <div class="scroll"><table><thead><tr><th>Colour game phase</th><th>Accuracy</th><th>Mean RT</th><th>Timeouts</th><th>Wrong</th><th>IES</th></tr></thead><tbody>${tr('1 Baseline (2.5 s)',R.A)}${tr('2 Pressure ('+(S.cfg.limit/1000).toFixed(1)+' s)',R.B)}${tr('3 After reset ('+(S.cfg.limit/1000).toFixed(1)+' s)',R.C)}</tbody></table></div>
+        <p class="muted" style="margin-top:10px">Pressure cost (IES): ${sgn(R.cost)} · Reset gain (IES): ${sgn(R.gain)} · Tracking composure: ${pct(R.composure)} · Stroop interference at baseline: ${ms(R.stroop)} · Stress ratings (SUDS): ${sd.s0} → ${sd.s1} → ${sd.s2} → ${sd.s3} · Tracking answer time: ${ms(mean(S.mot.calm.map(t=>t.rt)))} calm vs ${ms(mean(S.mot.pres.map(t=>t.rt)))} under pressure.</p>
+        ${hist.length>1?`<h3 style="margin-top:14px">Past sessions (this browser only)</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Index</th><th>Composure</th><th>Cost</th><th>Reset gain</th></tr></thead><tbody>${histRows}</tbody></table></div>`:''}
+      </details>
+      <details open><summary>Experiment results so far (all sessions on this device)</summary>${studyHTML()}</details>
+      <details><summary>How the numbers are calculated</summary>
+        <p><b>Tracking</b> is a multiple-object-tracking task (the method behind NeuroTracker, from Pylyshyn &amp; Storm, 1988): 4 targets among ${p.emph==='focused'?9:8} balls. The 2 calm rounds use slower, larger balls. The 2 pressure rounds add speed, a ticking clock, crowd noise, an audience counter and flashes.</p>
+        <p><b>The colour game</b> is a Stroop test arranged in Meichenbaum's stress inoculation model: exposure (phase 2), a reset, and application under the same stress (phase 3).</p>
+        <p><b>The three resets</b> make this a between-session experiment. <b>Stress-is-fuel mindset</b> follows the synergistic mindsets intervention (Yeager, Bryan, Gross … Jamieson, <i>Nature</i>, 2022): arousal reappraisal (Jamieson, Nock &amp; Mendes, 2012) plus a growth message about mistakes. Instead of reading, the person measures their own pulse by tapping, practises choosing the helpful reading of three pressure moments, and picks a cue that flashes up during phase 3. <b>Calm-down breathing</b> is the arousal-reduction approach most apps use. The person holds the circle while breathing in, which records how closely they followed the pace. <b>Control</b> has the same shape as the mindset reset (a tapping task, a short fact, three quick choices and one pick) but is about colour vision. Like the paper's control, it makes no claims about stress or ability. In research mode, each session gets whichever reset has been tested least on this device so far (ties broken at random), which keeps the groups balanced.</p>
+        <p><b>Challenge vs threat</b> comes from the biopsychosocial model (Blascovich &amp; Tomaka; Tomaka et al., 1993): demands ÷ resources above 1 suggests threat, and below 1 suggests challenge. The "will your stress response help or hurt" item is adapted from the response-appraisal items in Yeager et al. (2022). The lab measures these only by self-report. The real studies also measured heart and blood-vessel responses.</p>
+        <p><b>IES</b> (inverse efficiency score) = mean correct reaction time ÷ accuracy. <b>Pressure cost</b> = (IES₂ − IES₁) ÷ IES₁. <b>Reset gain</b> = (IES₂ − IES₃) ÷ IES₂. <b>Clutch Index</b> = 40% tracking composure + 35% (100 − pressure cost) + 25% (50 + reset gain), each limited to 0–100. The weightings are my own design choice, not a validated standard.</p></details>
+      <details><summary>Limitations</summary><p>This is a student prototype, not a diagnostic tool. One short session is noisy. The control condition separates practice effects from reset effects, but only across many sessions, and the data stays on this device unless it is copied out. The three resets do not take exactly the same time. The mindset reset here takes about a minute, while the original intervention took about 30. Appraisals are self-reported, with no heart or blood-vessel measures, and participants know which reset they got. There is also no strong evidence yet that screen-based training transfers to real-world performance.</p></details>
+    </div>
+    <div class="card"><h2>What next?</h2><div class="choice"><button class="pri" id="pr"><b>Practise more now</b>About 2 minutes on your weakest area, at your new level.</button><button id="sv"><b>Save and come back later</b>Your answers, results and level are saved under your name.</button></div></div>
+    <div class="acts"><button class="btn alt" id="cp">Copy report summary</button><button class="btn alt" id="again">Run the full session again</button><span id="cpm" class="muted" style="align-self:center"></span></div>
+  </article>`;
+  $('#cp').onclick=async()=>{const t=`Synaptic Clutch Lab: ${name}, ${date.toLocaleDateString()}\nClutch Index ${R.index}/100 (${R.band})\nTracking hurt by pressure: ${k1[1]} (${pc(R.mc)} calm, ${pc(R.mp)} pressure)\nDecisions slowed by pressure: ${k2[1]}\nReset helped: ${k3[1]}\nReset: ${condName(p.cond)}${p.condPick==='random'?' (random)':''}\nStress type: ${styleTxt[0]}\nNext: ${r.map(x=>x[0]).join('; ')}`;try{await navigator.clipboard.writeText(t);$('#cpm').textContent='Copied.'}catch(e){$('#cpm').textContent='Copy was blocked by the browser.'}};
+  $('#again').onclick=()=>{S.mot={calm:[],pres:[]};S.sit={A:[],B:[],C:[]};S.suds={};if(S.p.condPick==='random')S.p.cond=assign();session()};
+  $('#pr').onclick=()=>practice();$('#sv').onclick=()=>finish();bindStudy(st);
+  window.scrollTo({top:0});
+}
+
+/* ---------- session flow ---------- */
+async function session(){
+  const base={new:{limit:1400,ps:2.8,T:4},some:{limit:1100,ps:3.3,T:4},lots:{limit:900,ps:3.8,T:5}}[S.p.level]||{limit:1100,ps:3.3,T:4};
+  const nx=loadNext();S.cfg=nx&&nx.level===S.p.level&&nx.emph===S.p.emph?nx:{...base,level:S.p.level,emph:S.p.emph};
+  if(!(nx&&nx.level===S.p.level&&nx.emph===S.p.emph)&&S.p.trig==='time')S.cfg.limit-=100;
+  SIT.B.limit=SIT.C.limit=S.cfg.limit;
+  S.nR=S.p.quick?1:2;SIT.A.n=S.p.quick?8:12;SIT.B.n=SIT.C.n=S.p.quick?10:16;S.appr={};S.say='';S.eng=null;S.bpm=null;
+  setStep(1);
+  S.suds.s0=await suds('Before you start');
+  await panel(`<h2>Part 1: Tracking under load</h2><p>${S.cfg.T} balls flash teal. Then all the balls look the same and move around. Keep your eyes on those ${S.cfg.T} targets, and tap them when the balls stop.</p><ul>${S.nR===1?'<li>Round 1: calm</li><li>Round 2: pressure.':'<li>Rounds 1–2: calm</li><li>Rounds 3–4: pressure.'} The balls move faster and you hear sounds from your own pressure world, plus an audience counter.</li></ul>`,'Start calm round',false,'Hi! Let\u2019s warm up your focus.','yay');
+  for(let i=0;i<S.nR;i++)S.mot.calm.push(await motTrial(false,`Calm round ${i+1} of ${S.nR}`));
+  await panel(`<h2>Pressure rounds</h2><p>Same task, but now people are watching and the clock is running. Focus on the targets and ignore everything else.</p>`,'Start pressure round',false,'Okay\u2026 this part gets intense. I believe in you!','worry');
+  for(let i=0;i<S.nR;i++)S.mot.pres.push(await motTrial(true,`Pressure round ${i+1} of ${S.nR}`));
+  S.suds.s1=await suds('After the pressure tracking rounds');
+  setStep(2);
+  await panel(`<h2>Part 2: Stress inoculation drill</h2><p>A colour word appears. Tap the colour of the <b>ink</b>, not the word. If <b style="color:#4f8cff">RED</b> appears, the answer is blue. On a keyboard: D = red, F = blue, J = green, K = yellow.</p>${S.p.emph==='integrative'?'<p><b>Integrative rule flip:</b> if you hear a high beep and the screen gets a yellow border, tap the colour the <b>word says</b> instead.</p>':''}<ul><li><b>Phase 1, baseline:</b> plenty of time</li><li><b>Phase 2, exposure:</b> ${(S.cfg.limit/1000).toFixed(1)} seconds per word, under pressure</li><li><b>Reset:</b> ${S.p.cond==='control'?'a short neutral break (you are in the control group this time)':S.p.cond==='mindset'?'a short stress-is-fuel lesson':'a 25-second breathing reset matched to you'}${S.p.condPick==='random'?', assigned by the lab':''}</li><li><b>Phase 3, application:</b> the same pressure again, to test whether the reset helped</li></ul>`,'Start phase 1',false,'New game! Read the colour, not the word.','happy');
+  await sitPhase('A');
+  S.appr.pre=await appraise('Before the pressure phase');
+  await panel(`<h2>Phase 2: Pressure exposure</h2><p>You now have ${(S.cfg.limit/1000).toFixed(1)} seconds per word. Mistakes buzz, the clock ticks and the audience is watching.</p>`,'Start phase 2',false,'Deep breath. It\u2019s about to get loud.','worry');
+  await sitPhase('B');
+  S.suds.s2=await suds('Right after the pressure drill');
+  if(S.p.cond==='mindset')await mindset();else if(S.p.cond==='control')await control();else await breathe();
+  S.appr.post=await appraise('Before the final pressure phase');
+  await panel(`<h2>Phase 3: Application</h2><p>${{mindset:'Same pressure as phase 2. If your heart speeds up, remember what it is doing: sending fuel to your brain. Think: <i>this is fuel</i>.',breath:`Same pressure as phase 2. Before you start, one slow breath out and your cue word: <i>${(TECH[S.p.symptom]||TECH.blank).cue}</i>.`,control:'Same pressure as phase 2. Do your best.'}[S.p.cond]}</p>`,'Start phase 3',false,S.p.cond==='control'?'Round two of the pressure. Let’s go!':'Same pressure, but now you have a reset. Let\u2019s do this!','focus');
+  await sitPhase('C');
+  S.suds.s3=await suds('After using the reset under pressure');
+  setStep(3);
+  report();
+}
+
+$('#start').addEventListener('submit',e=>{e.preventDefault();audio();
+  S.p={name:$('#nm').value.trim().slice(0,30),field:$('#fd').value,emph:document.querySelector('input[name=em]:checked').value,level:$('#lv').value,symptom:$('#sy').value,goal:$('#gl').value,tl:$('#tl').value,trig:$('#tg').value,mist:$('#mk').value,mins:+$('#mn').value,sleep:$('#sl').value,avatar:(document.querySelector('input[name=av]:checked')||{}).value||'neuro',sound:$('#snd').checked,flash:$('#fl').checked,quick:$('#qk').checked,condPick:CONDS.includes(location.hash.slice(1))?location.hash.slice(1):'random'};S.p.cond=S.p.condPick==='random'?assign():S.p.condPick;
+  $('#intro').hidden=true;$('#lab').hidden=false;session();});
+}
+</script>
+</body>
+</html>
